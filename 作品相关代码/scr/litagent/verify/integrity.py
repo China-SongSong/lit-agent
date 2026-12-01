@@ -127,16 +127,19 @@ class Verifier:
                 pool.submit(self._query_doi_source, name, doi): name
                 for name in _DOI_SOURCES
             }
-            deadline = time.monotonic() + budget_seconds
-            for future in as_completed(futures, timeout=budget_seconds):
-                name = futures[future]
-                try:
-                    fetched, error = future.result()
-                except Exception as exc:  # noqa: BLE001
-                    fetched, error = None, "%s: %s" % (type(exc).__name__, str(exc)[:120])
-                results[name] = (fetched, error)
-                if time.monotonic() > deadline:
-                    break
+            try:
+                for future in as_completed(futures, timeout=budget_seconds):
+                    name = futures[future]
+                    try:
+                        fetched, error = future.result()
+                    except Exception as exc:  # noqa: BLE001
+                        fetched, error = None, "%s: %s" % (type(exc).__name__, str(exc)[:120])
+                    results[name] = (fetched, error)
+            except TimeoutError:
+                # 预算内没有源返回：剩余源按「未在预算内完成」处理，诚实降级为
+                # uncertain，而不是让 TimeoutError 冒泡给调用方（否则 verify_citation
+                # 会整体报错，违背「核验超时不抛异常」的约定）。
+                pass
 
         evidence: List[Evidence] = []
         retracted = False

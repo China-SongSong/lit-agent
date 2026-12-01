@@ -174,6 +174,15 @@ class VerifierDecisionTests(unittest.TestCase):
             result=v.verify(doc)
         self.assertEqual(result.verdict,VERDICT_UNCERTAIN)
 
+    def test_doi_verify_timeout_degrades_to_uncertain(self)->None:
+        """核验预算超时（as_completed 抛 TimeoutError）应优雅降级为 uncertain，不抛异常。"""
+        v=Verifier()
+        with mock.patch.object(v,"_query_doi_source",return_value=(None,None)), \
+             mock.patch("litagent.verify.integrity.as_completed",
+                        side_effect=TimeoutError()):
+            result=v.verify(self._doc(doi="10.1234/test"))
+        self.assertEqual(result.verdict,VERDICT_UNCERTAIN)
+
 
 class PromptRedlineTests(unittest.TestCase):
     """防幻觉红线必须写进系统提示词。"""
